@@ -61,17 +61,16 @@
     .msg { max-width: 92%; padding: 13px 15px; border-radius: 14px; line-height: 1.45; font-size: 0.95rem; }
     .msg-ai { align-self: flex-start; background: var(--card); border: 1px solid var(--border); }
     .msg-user { align-self: flex-end; background: var(--blue); color: #fff; }
+
     .en-box { background: #101318; border-left: 3px solid var(--accent); padding: 10px 12px; border-radius: 8px; margin-top: 10px; }
-    .en-phrase { font-size: 1.1rem; font-weight: 700; color: #fbbf24; margin-bottom: 4px; }
+    .en-phrase { font-size: 1.12rem; font-weight: 700; color: #fbbf24; margin-bottom: 4px; }
+    .en-translation { font-size: 0.94rem; color: #93c5fd; margin-bottom: 4px; font-weight: 600; }
     .en-pron { font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }
     .en-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-    .translation-hidden { display: none; margin-top: 8px; font-size: 0.88rem; color: #93c5fd; padding-top: 6px; border-top: 1px dashed var(--border); }
-    .translation-hidden.show { display: block; }
 
     .controls { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-top: auto; }
-    .mic-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-    .mic-btn { padding: 14px 10px; font-size: 0.95rem; }
-    .mic-btn.recording { animation: pulse 1s infinite; background: var(--red) !important; }
+    .mic-single { width: 100%; padding: 15px 12px; font-size: 1rem; margin-bottom: 8px; }
+    .mic-single.recording { animation: pulse 1s infinite; background: var(--red) !important; }
     @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.65; } 100% { opacity: 1; } }
 
     .text-row { display: flex; gap: 8px; }
@@ -168,10 +167,7 @@
     <div class="status-bar" id="status-bar">Pronto para começar!</div>
 
     <div class="controls">
-      <div class="mic-row">
-        <button id="btn-mic-en" class="btn-primary mic-btn" onclick="startListening('en-US')">🎤 Falar em Inglês</button>
-        <button id="btn-mic-pt" class="btn-blue mic-btn" onclick="startListening('pt-BR')">🇧🇷 Falar em Português</button>
-      </div>
+      <button id="btn-mic" class="btn-primary mic-single" onclick="startListening()">🎤 Falar (Inglês ou Português)</button>
 
       <div class="text-row">
         <input type="text" id="user-input" placeholder="Ou digite sua resposta aqui..." onkeydown="if(event.key==='Enter') sendMessage()" />
@@ -191,6 +187,9 @@
     { id: "p1", name: "Meu Perfil", emoji: "🤠", theme: "reddead", level: "zero", voiceEn: "", voicePt: "", mistakes: [], history: [] },
     { id: "p2", name: "Esposa", emoji: "✨", theme: "series", level: "zero", voiceEn: "", voicePt: "", mistakes: [], history: [] }
   ];
+
+  // Modelos com fallback automático se um estiver com pico de demanda
+  const MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
 
   let profiles = JSON.parse(localStorage.getItem("eng_profiles_v1")) || DEFAULT_PROFILES;
   let currentProfileId = null;
@@ -223,7 +222,6 @@
     selEn.innerHTML = `<option value="">Automática (Melhor Google/Natural)</option>`;
     selPt.innerHTML = `<option value="">Automática (Melhor Google/Natural)</option>`;
 
-    // Ordena colocando vozes do Google e Natural primeiro
     const sortBest = (a, b) => {
       const score = v => (/google|natural|online/i.test(v.name) ? 0 : 1);
       return score(a) - score(b);
@@ -249,7 +247,7 @@
     });
   }
 
-  function getBestVoice(langPrefix, savedName, isArthur) {
+  function getBestVoice(langPrefix, savedName) {
     if (savedName) {
       const exact = availableVoices.find(v => v.name === savedName);
       if (exact) return exact;
@@ -277,7 +275,7 @@
     utter.lang = type === "en" ? "en-US" : "pt-BR";
     utter.rate = type === "en" ? 0.95 : 1.05;
     utter.pitch = (type === "en" && isArthur) ? 0.88 : 1.0;
-    const voice = getBestVoice(type, selName, isArthur);
+    const voice = getBestVoice(type, selName);
     if (voice) utter.voice = voice;
     window.speechSynthesis.speak(utter);
   }
@@ -424,21 +422,24 @@
     utter.lang = lang;
     utter.rate = rate;
     utter.pitch = (lang === "en-US" && isArthur) ? 0.88 : 1.0;
-    const voice = getBestVoice(lang.startsWith("en") ? "en" : "pt", lang.startsWith("en") ? p.voiceEn : p.voicePt, isArthur);
+    const voice = getBestVoice(lang.startsWith("en") ? "en" : "pt", lang.startsWith("en") ? p.voiceEn : p.voicePt);
     if (voice) utter.voice = voice;
     window.speechSynthesis.speak(utter);
   }
 
-  function speakLesson(ptText, enText, isArthur) {
+  // Fala a explicação, depois a frase em inglês e logo em seguida a tradução em português
+  function speakLesson(ptText, enText, trText, isArthur) {
     if (!autoSpeak) return;
     const p = getProfile();
     window.speechSynthesis.cancel();
+
+    const ptVoice = getBestVoice("pt", p.voicePt);
+    const enVoice = getBestVoice("en", p.voiceEn);
 
     if (ptText) {
       const uPt = new SpeechSynthesisUtterance(ptText);
       uPt.lang = "pt-BR";
       uPt.rate = 1.05;
-      const ptVoice = getBestVoice("pt", p.voicePt, false);
       if (ptVoice) uPt.voice = ptVoice;
       window.speechSynthesis.speak(uPt);
     }
@@ -448,33 +449,45 @@
       uEn.lang = "en-US";
       uEn.rate = isArthur ? 0.92 : 0.96;
       uEn.pitch = isArthur ? 0.88 : 1.0;
-      const enVoice = getBestVoice("en", p.voiceEn, isArthur);
       if (enVoice) uEn.voice = enVoice;
       window.speechSynthesis.speak(uEn);
     }
+
+    if (trText) {
+      const uTr = new SpeechSynthesisUtterance("Que significa: " + trText);
+      uTr.lang = "pt-BR";
+      uTr.rate = 1.05;
+      if (ptVoice) uTr.voice = ptVoice;
+      window.speechSynthesis.speak(uTr);
+    }
   }
 
-  function startListening(lang) {
+  // Microfone único inteligente (ouve Português e Inglês juntos)
+  function startListening() {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) return alert("Abra este app no Google Chrome ou Microsoft Edge para usar o microfone!");
     window.speechSynthesis.cancel();
     if (recognition) { try { recognition.stop(); } catch(e) {} }
 
     recognition = new SpeechRec();
-    recognition.lang = lang;
+    recognition.lang = "pt-BR";
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
-    const btn = document.getElementById(lang === "en-US" ? "btn-mic-en" : "btn-mic-pt");
+    const btn = document.getElementById("btn-mic");
     btn.classList.add("recording");
-    setStatus(lang === "en-US" ? "🎙️ Ouvindo em INGLÊS... pode falar!" : "🎙️ Ouvindo em PORTUGUÊS... pode falar!");
+    btn.textContent = "🔴 Ouvindo... pode falar!";
+    setStatus("🎙️ Pode falar em Inglês ou Português!");
 
     recognition.onresult = (event) => {
       document.getElementById("user-input").value = event.results[0][0].transcript;
       sendMessage();
     };
     recognition.onerror = (e) => setStatus("Não consegui ouvir direito (" + e.error + "). Tente de novo ou digite.");
-    recognition.onend = () => btn.classList.remove("recording");
+    recognition.onend = () => {
+      btn.classList.remove("recording");
+      btn.textContent = "🎤 Falar (Inglês ou Português)";
+    };
     recognition.start();
   }
 
@@ -484,7 +497,7 @@
     box.innerHTML = "";
     const isArthur = p.theme === "reddead";
 
-    p.history.forEach((item, idx) => {
+    p.history.forEach((item) => {
       const div = document.createElement("div");
       div.className = "msg " + (item.role === "user" ? "msg-user" : "msg-ai");
 
@@ -497,14 +510,13 @@
           const safeEn = d.frase_en.replace(/'/g, "\\'");
           html += `
             <div class="en-box">
-              <div class="en-phrase">${d.frase_en}</div>
-              ${d.dica_pronuncia ? `<div class="en-pron">🗣️ Como soa: ${d.dica_pronuncia}</div>` : ""}
+              <div class="en-phrase">🇺🇸 ${d.frase_en}</div>
+              ${d.traducao_en ? `<div class="en-translation">🇧🇷 Significa: ${d.traducao_en}</div>` : ""}
+              ${d.dica_pronuncia ? `<div class="en-pron">🗣️ Como falar: ${d.dica_pronuncia}</div>` : ""}
               <div class="en-actions">
                 <button class="btn-small btn-primary" onclick="speakText('${safeEn}', 'en-US', 0.95, ${isArthur})">🔊 Ouvir</button>
                 <button class="btn-small btn-outline" onclick="speakText('${safeEn}', 'en-US', 0.65, ${isArthur})">🐢 Bem devagar</button>
-                <button class="btn-small btn-outline" onclick="document.getElementById('tr-${idx}').classList.toggle('show')">👁️ Tradução</button>
               </div>
-              <div id="tr-${idx}" class="translation-hidden">🇧🇷 ${d.traducao_en || ""}</div>
             </div>
           `;
         }
@@ -542,22 +554,52 @@
 ${personas[p.theme]}
 ${levels[p.level]}
 
-METODOLOGIA OBRIGATÓRIA (Professor com Mestrado):
-1. Ensine por BLOCOS prontos (chunks), não palavras soltas.
-2. CORREÇÃO CIRÚRGICA: Elogie o que o aluno acertou e corrija no máximo 1 erro principal por vez, sem desanimar.
-3. Se o aluno errar ou travar, NÃO avance o cronograma: peça para ele repetir ou faça uma variação fácil do mesmo ponto.
-4. ${mistakesText}
-5. Seja curto e direto (estilo chat de celular, sem textões).
+REGRAS OBRIGATÓRIAS:
+1. SEMPRE que ensinar qualquer palavra ou frase em inglês, preencha 'frase_en' E 'traducao_en' para o aluno saber o significado automaticamente sem precisar perguntar.
+2. O microfone do aluno é único (híbrido): ele pode falar em português ou inglês. Se ele falar inglês e a transcrição sair um pouco abrasileirada (ex: 'helou' ou 'aim gud'), entenda o que ele quis dizer em inglês e avalie com carinho.
+3. Ensine por BLOCOS prontos (chunks), não palavras soltas.
+4. CORREÇÃO CIRÚRGICA: Elogie o que o aluno acertou e corrija no máximo 1 erro principal por vez.
+5. Se o aluno errar ou travar, NÃO avance o cronograma: peça para ele repetir ou faça uma variação fácil.
+6. ${mistakesText}
+7. Seja curto e direto (estilo chat de celular).
 
 FORMATO DE RESPOSTA OBRIGATÓRIO (responda APENAS em JSON válido):
 {
-  "fala_pt": "Sua explicação, feedback ou conversa em português (ou na língua do nível). Sempre termine pedindo para o aluno falar ou responder algo.",
-  "frase_en": "A frase ou expressão exata em inglês que o aluno deve ouvir e repetir agora (deixe vazio '' se não houver frase nova).",
-  "traducao_en": "Tradução natural da frase_en para português.",
+  "fala_pt": "Sua explicação, feedback ou conversa em português. Sempre termine pedindo para o aluno falar ou responder algo.",
+  "frase_en": "A frase ou expressão exata em inglês que o aluno deve aprender/repetir agora (deixe vazio '' só se não houver frase nova).",
+  "traducao_en": "Tradução natural da frase_en para português (obrigatório sempre que frase_en não for vazio).",
   "dica_pronuncia": "Como se pronuncia de forma abrasileirada e fácil (ex: 'Ráudi, pártner').",
-  "erro_detectado": "Se o aluno cometeu um erro importante ou travou, escreva um resumo curto de 3 a 5 palavras (ex: 'Pronúncia do TH' ou 'Uso do Did'). Se acertou ou está só começando, deixe vazio ''."
+  "erro_detectado": "Se o aluno cometeu um erro importante ou travou, escreva um resumo curto de 3 a 5 palavras. Se acertou ou está só começando, deixe vazio ''."
 }
     `.trim();
+  }
+
+  async function callGeminiWithFallback(apiKey, systemPrompt, recent) {
+    let lastError = "";
+    for (const model of MODELS) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: recent,
+          generationConfig: { temperature: 0.7, responseMimeType: "application/json" }
+        })
+      });
+
+      const json = await res.json();
+      if (res.ok) return json;
+
+      lastError = json.error?.message || `Erro ${res.status}`;
+      // Se for pico de demanda / limite temporário, tenta o próximo modelo automaticamente
+      if (res.status === 503 || res.status === 429 || /high demand|overloaded|quota/i.test(lastError)) {
+        setStatus("⚡ Servidor ocupado, trocando para linha reserva...");
+        continue;
+      }
+      throw new Error(lastError);
+    }
+    throw new Error(lastError || "Todos os servidores estão ocupados no momento. Tente em 10 segundos.");
   }
 
   async function sendMessage() {
@@ -581,20 +623,7 @@ FORMATO DE RESPOSTA OBRIGATÓRIO (responda APENAS em JSON válido):
     }));
 
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: buildSystemPrompt(p) }] },
-          contents: recent,
-          generationConfig: { temperature: 0.7, responseMimeType: "application/json" }
-        })
-      });
-
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error?.message || "Erro na chave ou conexão.");
-
+      const json = await callGeminiWithFallback(apiKey, buildSystemPrompt(p), recent);
       const rawText = json.candidates[0].content.parts[0].text;
       let parsed;
       try { parsed = JSON.parse(rawText); }
@@ -612,7 +641,7 @@ FORMATO DE RESPOSTA OBRIGATÓRIO (responda APENAS em JSON válido):
       renderChat();
       setStatus("Sua vez! Aperte o microfone ou digite.");
 
-      speakLesson(parsed.fala_pt, parsed.frase_en, p.theme === "reddead");
+      speakLesson(parsed.fala_pt, parsed.frase_en, parsed.traducao_en, p.theme === "reddead");
     } catch (err) {
       setStatus("❌ Erro: " + err.message);
       alert("Ops! Deu um erro ao conectar com a IA:\n\n" + err.message);
