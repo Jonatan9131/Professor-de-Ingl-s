@@ -188,8 +188,8 @@
     { id: "p2", name: "Esposa", emoji: "✨", theme: "series", level: "zero", voiceEn: "", voicePt: "", mistakes: [], history: [] }
   ];
 
-  // Modelos com fallback automático se um estiver com pico de demanda
-  const MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+  // Modelos atualizados com fallback automático
+  const MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
 
   let profiles = JSON.parse(localStorage.getItem("eng_profiles_v1")) || DEFAULT_PROFILES;
   let currentProfileId = null;
@@ -427,7 +427,6 @@
     window.speechSynthesis.speak(utter);
   }
 
-  // Fala a explicação, depois a frase em inglês e logo em seguida a tradução em português
   function speakLesson(ptText, enText, trText, isArthur) {
     if (!autoSpeak) return;
     const p = getProfile();
@@ -462,7 +461,6 @@
     }
   }
 
-  // Microfone único inteligente (ouve Português e Inglês juntos)
   function startListening() {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) return alert("Abra este app no Google Chrome ou Microsoft Edge para usar o microfone!");
@@ -592,7 +590,6 @@ FORMATO DE RESPOSTA OBRIGATÓRIO (responda APENAS em JSON válido):
       if (res.ok) return json;
 
       lastError = json.error?.message || `Erro ${res.status}`;
-      // Se for pico de demanda / limite temporário, tenta o próximo modelo automaticamente
       if (res.status === 503 || res.status === 429 || /high demand|overloaded|quota/i.test(lastError)) {
         setStatus("⚡ Servidor ocupado, trocando para linha reserva...");
         continue;
