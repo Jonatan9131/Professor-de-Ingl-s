@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Professor de Inglês IA</title>
+  <style>
+    :root {
+      --bg: #121418;
+      --card: #1c1f26;
+      --card-light: #252a34;
+      --accent: #d97706;
+      --accent-hover: #b45309;
+      --blue: #2563eb;
+      --green: #16a34a;
+      --red: #dc2626;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --border: #2e3440;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+    .screen { display: none; flex: 1; flex-direction: column; max-width: 720px; width: 100%; margin: 0 auto; padding: 16px; }
+    .screen.active { display: flex; }
+
+    .header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 14px; gap: 8px; }
+    .header h1 { font-size: 1.15rem; display: flex; align-items: center; gap: 8px; }
+    .badge { font-size: 0.72rem; background: var(--accent); color: #fff; padding: 3px 8px; border-radius: 999px; font-weight: 600; }
+
+    button { border: none; border-radius: 10px; padding: 10px 14px; font-size: 0.95rem; font-weight: 600; cursor: pointer; color: #fff; background: var(--card-light); transition: 0.15s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    button:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-blue { background: var(--blue); }
+    .btn-green { background: var(--green); }
+    .btn-red { background: var(--red); }
+    .btn-small { padding: 6px 10px; font-size: 0.8rem; border-radius: 8px; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    .card h2 { font-size: 1.05rem; margin-bottom: 8px; }
+    .muted { color: var(--muted); font-size: 0.88rem; line-height: 1.4; }
+
+    input, select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border); background: #0f1115; color: var(--text); font-size: 0.95rem; margin-top: 6px; margin-bottom: 12px; }
+    label { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+
+    .voice-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; margin-bottom: 12px; }
+    .voice-row select { margin: 0; flex: 1; }
+
+    .profiles-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    @media (max-width: 520px) { .profiles-grid { grid-template-columns: 1fr; } }
+    .profile-card { background: var(--card); border: 2px solid var(--border); border-radius: 16px; padding: 18px; text-align: left; cursor: pointer; transition: 0.2s; }
+    .profile-card:hover { border-color: var(--accent); }
+    .profile-emoji { font-size: 2rem; margin-bottom: 8px; }
+    .profile-name { font-size: 1.1rem; font-weight: 700; margin-bottom: 4px; }
+    .profile-theme { font-size: 0.82rem; color: var(--muted); }
+
+    .chat-box { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 6px 2px 16px; max-height: 55vh; }
+    .msg { max-width: 92%; padding: 13px 15px; border-radius: 14px; line-height: 1.45; font-size: 0.95rem; }
+    .msg-ai { align-self: flex-start; background: var(--card); border: 1px solid var(--border); }
+    .msg-user { align-self: flex-end; background: var(--blue); color: #fff; }
+    .en-box { background: #101318; border-left: 3px solid var(--accent); padding: 10px 12px; border-radius: 8px; margin-top: 10px; }
+    .en-phrase { font-size: 1.1rem; font-weight: 700; color: #fbbf24; margin-bottom: 4px; }
+    .en-pron { font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }
+    .en-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .translation-hidden { display: none; margin-top: 8px; font-size: 0.88rem; color: #93c5fd; padding-top: 6px; border-top: 1px dashed var(--border); }
+    .translation-hidden.show { display: block; }
+
+    .controls { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-top: auto; }
+    .mic-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .mic-btn { padding: 14px 10px; font-size: 0.95rem; }
+    .mic-btn.recording { animation: pulse 1s infinite; background: var(--red) !important; }
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.65; } 100% { opacity: 1; } }
+
+    .text-row { display: flex; gap: 8px; }
+    .text-row input { margin: 0; flex: 1; }
+    .quick-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+    .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .tag { background: #2d1f14; border: 1px solid var(--accent); color: #fcd34d; font-size: 0.78rem; padding: 4px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }
+    .tag span { cursor: pointer; font-weight: bold; color: #fca5a5; }
+
+    .status-bar { font-size: 0.8rem; color: var(--muted); text-align: center; margin-bottom: 6px; min-height: 18px; }
+  </style>
+</head>
+<body>
+
+  <!-- TELA 1: PERFIS E CONFIGURAÇÃO -->
+  <div id="screen-home" class="screen active">
+    <div class="header">
+      <h1>🤠 Professor de Inglês IA</h1>
+      <button class="btn-small btn-outline" onclick="toggleApiCard()">⚙️ Chave API</button>
+    </div>
+
+    <div id="api-card" class="card">
+      <h2>🔑 Configuração da IA (Gemini)</h2>
+      <p class="muted">Cole abaixo sua chave gratuita do Google AI Studio. Ela fica salva apenas no seu aparelho.</p>
+      <input type="password" id="api-key-input" placeholder="Cole sua chave aqui (ex: AIzaSy...)" />
+      <button class="btn-primary" style="width:100%" onclick="saveApiKey()">Salvar Chave</button>
+    </div>
+
+    <div class="card">
+      <h2>Quem vai estudar agora?</h2>
+      <p class="muted">Cada perfil guarda seu próprio nível, estilo de aula, vozes escolhidas e dificuldades.</p>
+      <div class="profiles-grid" id="profiles-container"></div>
+    </div>
+  </div>
+
+  <!-- TELA 2: SALA DE AULA -->
+  <div id="screen-chat" class="screen">
+    <div class="header">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button class="btn-small btn-outline" onclick="goHome()">← Perfis</button>
+        <h1 id="chat-title">Aula</h1>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button class="btn-small btn-outline" onclick="toggleSettings()">🎛️ Ajustes</button>
+      </div>
+    </div>
+
+    <!-- Painel de Ajustes e Vozes -->
+    <div id="settings-panel" class="card" style="display:none;">
+      <label>Seu Nome</label>
+      <input type="text" id="edit-name" />
+
+      <label>Tema / Estilo do Professor</label>
+      <select id="edit-theme">
+        <option value="reddead">🤠 Estilo Arthur Morgan (Red Dead, Jogos e Músicas)</option>
+        <option value="series">🎬 Séries, Filmes e Dia a Dia (Descontraído)</option>
+        <option value="viagem">✈️ Viagens, Restaurantes e Conversa Real</option>
+        <option value="trabalho">💼 Inglês Prático para Trabalho e Internet</option>
+      </select>
+
+      <label>Nível Atual</label>
+      <select id="edit-level">
+        <option value="zero">Nível Zero (90% Português + 1 ou 2 palavras por vez)</option>
+        <option value="A1">Fase 1 - Sobrevivência (A1 - Frases curtas)</option>
+        <option value="A2">Fase 2 - Conexão (A2 - Passado e Futuro)</option>
+        <option value="B1">Fase 3 - Destravamento (B1 - Conversa e Gírias)</option>
+        <option value="B2">Fase 4 - Fluência (B2/C1 - Quase 100% Inglês)</option>
+      </select>
+
+      <label>🗣️ Voz em Inglês (Prefira "Google" ou "Natural")</label>
+      <div class="voice-row">
+        <select id="edit-voice-en"></select>
+        <button class="btn-small btn-outline" onclick="testSelectedVoice('en')">🔊 Testar</button>
+      </div>
+
+      <label>🇧🇷 Voz em Português (Prefira "Google" ou "Natural")</label>
+      <div class="voice-row">
+        <select id="edit-voice-pt"></select>
+        <button class="btn-small btn-outline" onclick="testSelectedVoice('pt')">🔊 Testar</button>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-bottom:12px;">
+        <button class="btn-primary btn-small" onclick="saveProfileSettings()">Salvar Ajustes</button>
+        <button class="btn-red btn-small" onclick="resetChat()">Reiniciar Conversa</button>
+      </div>
+
+      <label>🧠 Memória de Dificuldades:</label>
+      <div id="mistakes-list" class="tag-list"></div>
+    </div>
+
+    <div class="chat-box" id="chat-box"></div>
+
+    <div class="status-bar" id="status-bar">Pronto para começar!</div>
+
+    <div class="controls">
+      <div class="mic-row">
+        <button id="btn-mic-en" class="btn-primary mic-btn" onclick="startListening('en-US')">🎤 Falar em Inglês</button>
+        <button id="btn-mic-pt" class="btn-blue mic-btn" onclick="startListening('pt-BR')">🇧🇷 Falar em Português</button>
+      </div>
+
+      <div class="text-row">
+        <input type="text" id="user-input" placeholder="Ou digite sua resposta aqui..." onkeydown="if(event.key==='Enter') sendMessage()" />
+        <button class="btn-green" onclick="sendMessage()">Enviar</button>
+      </div>
+
+      <div class="quick-row">
+        <button class="btn-small btn-outline" onclick="quickSend('Comece minha aula de hoje do zero, bem devagar!')">🚀 Iniciar Aula</button>
+        <button class="btn-small btn-outline" onclick="quickSend('Não entendi, pode explicar mais fácil em português?')">❓ Não entendi</button>
+        <button class="btn-small btn-outline" onclick="toggleAutoSpeak()" id="btn-autospeak">🔊 Voz: Ligada</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const DEFAULT_PROFILES = [
+    { id: "p1", name: "Meu Perfil", emoji: "🤠", theme: "reddead", level: "zero", voiceEn: "", voicePt: "", mistakes: [], history: [] },
+    { id: "p2", name: "Esposa", emoji: "✨", theme: "series", level: "zero", voiceEn: "", voicePt: "", mistakes: [], history: [] }
+  ];
+
+  let profiles = JSON.parse(localStorage.getItem("eng_profiles_v1")) || DEFAULT_PROFILES;
+  let currentProfileId = null;
+  let autoSpeak = true;
+  let recognition = null;
+  let availableVoices = [];
+
+  window.onload = () => {
+    const savedKey = localStorage.getItem("gemini_api_key");
+    if (savedKey) {
+      document.getElementById("api-key-input").value = savedKey;
+      document.getElementById("api-card").style.display = "none";
+    }
+    renderProfiles();
+    loadVoices();
+    if (window.speechSynthesis.onvoiceschanged !== undefined) {
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+  };
+
+  function loadVoices() {
+    availableVoices = window.speechSynthesis.getVoices();
+    if (currentProfileId) populateVoiceSelectors();
+  }
+
+  function populateVoiceSelectors() {
+    const p = getProfile();
+    const selEn = document.getElementById("edit-voice-en");
+    const selPt = document.getElementById("edit-voice-pt");
+    selEn.innerHTML = `<option value="">Automática (Melhor Google/Natural)</option>`;
+    selPt.innerHTML = `<option value="">Automática (Melhor Google/Natural)</option>`;
+
+    // Ordena colocando vozes do Google e Natural primeiro
+    const sortBest = (a, b) => {
+      const score = v => (/google|natural|online/i.test(v.name) ? 0 : 1);
+      return score(a) - score(b);
+    };
+
+    const enVoices = availableVoices.filter(v => v.lang.toLowerCase().startsWith("en")).sort(sortBest);
+    const ptVoices = availableVoices.filter(v => v.lang.toLowerCase().startsWith("pt")).sort(sortBest);
+
+    enVoices.forEach(v => {
+      const opt = document.createElement("option");
+      opt.value = v.name;
+      opt.textContent = `${v.name} (${v.lang})`;
+      if (p.voiceEn === v.name) opt.selected = true;
+      selEn.appendChild(opt);
+    });
+
+    ptVoices.forEach(v => {
+      const opt = document.createElement("option");
+      opt.value = v.name;
+      opt.textContent = `${v.name} (${v.lang})`;
+      if (p.voicePt === v.name) opt.selected = true;
+      selPt.appendChild(opt);
+    });
+  }
+
+  function getBestVoice(langPrefix, savedName, isArthur) {
+    if (savedName) {
+      const exact = availableVoices.find(v => v.name === savedName);
+      if (exact) return exact;
+    }
+    const list = availableVoices.filter(v => v.lang.toLowerCase().startsWith(langPrefix));
+    if (langPrefix === "en") {
+      return list.find(v => /google us english/i.test(v.name))
+          || list.find(v => /natural|online/i.test(v.name) && v.lang === "en-US")
+          || list.find(v => /google/i.test(v.name))
+          || list[0];
+    } else {
+      return list.find(v => /google português/i.test(v.name))
+          || list.find(v => /natural|online/i.test(v.name))
+          || list[0];
+    }
+  }
+
+  function testSelectedVoice(type) {
+    window.speechSynthesis.cancel();
+    const selName = document.getElementById(type === "en" ? "edit-voice-en" : "edit-voice-pt").value;
+    const isArthur = document.getElementById("edit-theme").value === "reddead";
+    const utter = new SpeechSynthesisUtterance(
+      type === "en" ? "Howdy partner! Let's practice some English today." : "Fala parceiro! Vamos treinar um pouco de inglês hoje."
+    );
+    utter.lang = type === "en" ? "en-US" : "pt-BR";
+    utter.rate = type === "en" ? 0.95 : 1.05;
+    utter.pitch = (type === "en" && isArthur) ? 0.88 : 1.0;
+    const voice = getBestVoice(type, selName, isArthur);
+    if (voice) utter.voice = voice;
+    window.speechSynthesis.speak(utter);
+  }
+
+  function saveProfiles() { localStorage.setItem("eng_profiles_v1", JSON.stringify(profiles)); }
+  function getProfile() { return profiles.find(p => p.id === currentProfileId); }
+
+  function toggleApiCard() {
+    const el = document.getElementById("api-card");
+    el.style.display = el.style.display === "none" ? "block" : "none";
+  }
+
+  function saveApiKey() {
+    const key = document.getElementById("api-key-input").value.trim();
+    if (!key) return alert("Cole sua chave primeiro.");
+    localStorage.setItem("gemini_api_key", key);
+    document.getElementById("api-card").style.display = "none";
+    alert("Chave salva com sucesso! Agora escolha um perfil abaixo.");
+  }
+
+  function themeLabel(theme) {
+    const map = {
+      reddead: "Modo Arthur Morgan • Jogos e Músicas",
+      series: "Séries, Filmes e Dia a Dia",
+      viagem: "Viagens e Conversação Real",
+      trabalho: "Trabalho e Internet"
+    };
+    return map[theme] || theme;
+  }
+
+  function renderProfiles() {
+    const container = document.getElementById("profiles-container");
+    container.innerHTML = "";
+    profiles.forEach(p => {
+      const div = document.createElement("div");
+      div.className = "profile-card";
+      div.onclick = () => openProfile(p.id);
+      div.innerHTML = `
+        <div class="profile-emoji">${p.emoji}</div>
+        <div class="profile-name">${p.name}</div>
+        <div class="profile-theme">${themeLabel(p.theme)}</div>
+        <div style="margin-top:8px;"><span class="badge">Nível: ${p.level.toUpperCase()}</span></div>
+      `;
+      container.appendChild(div);
+    });
+  }
+
+  function openProfile(id) {
+    const key = localStorage.getItem("gemini_api_key");
+    if (!key) {
+      document.getElementById("api-card").style.display = "block";
+      return alert("Antes de entrar, cole e salve sua chave da API do Gemini acima.");
+    }
+    currentProfileId = id;
+    const p = getProfile();
+    document.getElementById("chat-title").textContent = `${p.emoji} ${p.name}`;
+    document.getElementById("edit-name").value = p.name;
+    document.getElementById("edit-theme").value = p.theme;
+    document.getElementById("edit-level").value = p.level;
+    document.getElementById("settings-panel").style.display = "none";
+
+    document.getElementById("screen-home").classList.remove("active");
+    document.getElementById("screen-chat").classList.add("active");
+
+    populateVoiceSelectors();
+    renderMistakes();
+    renderChat();
+
+    if (p.history.length === 0) {
+      quickSend("Olá professor! Estou começando agora. Me dê as boas-vindas e comece a primeira lição bem simples.");
+    }
+  }
+
+  function goHome() {
+    window.speechSynthesis.cancel();
+    document.getElementById("screen-chat").classList.remove("active");
+    document.getElementById("screen-home").classList.add("active");
+    renderProfiles();
+  }
+
+  function toggleSettings() {
+    const el = document.getElementById("settings-panel");
+    el.style.display = el.style.display === "none" ? "block" : "none";
+    if (el.style.display === "block") populateVoiceSelectors();
+  }
+
+  function saveProfileSettings() {
+    const p = getProfile();
+    p.name = document.getElementById("edit-name").value.trim() || p.name;
+    p.theme = document.getElementById("edit-theme").value;
+    p.level = document.getElementById("edit-level").value;
+    p.voiceEn = document.getElementById("edit-voice-en").value;
+    p.voicePt = document.getElementById("edit-voice-pt").value;
+    p.emoji = p.theme === "reddead" ? "🤠" : "✨";
+    saveProfiles();
+    document.getElementById("chat-title").textContent = `${p.emoji} ${p.name}`;
+    document.getElementById("settings-panel").style.display = "none";
+    setStatus("Ajustes e vozes salvos!");
+  }
+
+  function resetChat() {
+    if (!confirm("Quer limpar o histórico desta conversa? (Suas dificuldades anotadas continuam salvas)")) return;
+    const p = getProfile();
+    p.history = [];
+    saveProfiles();
+    renderChat();
+    setStatus("Conversa limpa. Clique em 'Iniciar Aula' para começar!");
+  }
+
+  function renderMistakes() {
+    const p = getProfile();
+    const list = document.getElementById("mistakes-list");
+    list.innerHTML = "";
+    if (!p.mistakes || p.mistakes.length === 0) {
+      list.innerHTML = `<span class="muted">Nenhuma dificuldade registrada ainda. Conforme você treinar, eu anoto aqui!</span>`;
+      return;
+    }
+    p.mistakes.forEach((m, idx) => {
+      const tag = document.createElement("div");
+      tag.className = "tag";
+      tag.innerHTML = `${m} <span title="Marcar como destravado" onclick="removeMistake(${idx})">✕</span>`;
+      list.appendChild(tag);
+    });
+  }
+
+  function removeMistake(idx) {
+    const p = getProfile();
+    p.mistakes.splice(idx, 1);
+    saveProfiles();
+    renderMistakes();
+  }
+
+  function toggleAutoSpeak() {
+    autoSpeak = !autoSpeak;
+    document.getElementById("btn-autospeak").textContent = autoSpeak ? "🔊 Voz: Ligada" : "🔇 Voz: Muda";
+    if (!autoSpeak) window.speechSynthesis.cancel();
+  }
+
+  function speakText(text, lang, rate = 1.0, isArthur = false) {
+    if (!text) return;
+    const p = getProfile();
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = lang;
+    utter.rate = rate;
+    utter.pitch = (lang === "en-US" && isArthur) ? 0.88 : 1.0;
+    const voice = getBestVoice(lang.startsWith("en") ? "en" : "pt", lang.startsWith("en") ? p.voiceEn : p.voicePt, isArthur);
+    if (voice) utter.voice = voice;
+    window.speechSynthesis.speak(utter);
+  }
+
+  function speakLesson(ptText, enText, isArthur) {
+    if (!autoSpeak) return;
+    const p = getProfile();
+    window.speechSynthesis.cancel();
+
+    if (ptText) {
+      const uPt = new SpeechSynthesisUtterance(ptText);
+      uPt.lang = "pt-BR";
+      uPt.rate = 1.05;
+      const ptVoice = getBestVoice("pt", p.voicePt, false);
+      if (ptVoice) uPt.voice = ptVoice;
+      window.speechSynthesis.speak(uPt);
+    }
+
+    if (enText) {
+      const uEn = new SpeechSynthesisUtterance(enText);
+      uEn.lang = "en-US";
+      uEn.rate = isArthur ? 0.92 : 0.96;
+      uEn.pitch = isArthur ? 0.88 : 1.0;
+      const enVoice = getBestVoice("en", p.voiceEn, isArthur);
+      if (enVoice) uEn.voice = enVoice;
+      window.speechSynthesis.speak(uEn);
+    }
+  }
+
+  function startListening(lang) {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) return alert("Abra este app no Google Chrome ou Microsoft Edge para usar o microfone!");
+    window.speechSynthesis.cancel();
+    if (recognition) { try { recognition.stop(); } catch(e) {} }
+
+    recognition = new SpeechRec();
+    recognition.lang = lang;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    const btn = document.getElementById(lang === "en-US" ? "btn-mic-en" : "btn-mic-pt");
+    btn.classList.add("recording");
+    setStatus(lang === "en-US" ? "🎙️ Ouvindo em INGLÊS... pode falar!" : "🎙️ Ouvindo em PORTUGUÊS... pode falar!");
+
+    recognition.onresult = (event) => {
+      document.getElementById("user-input").value = event.results[0][0].transcript;
+      sendMessage();
+    };
+    recognition.onerror = (e) => setStatus("Não consegui ouvir direito (" + e.error + "). Tente de novo ou digite.");
+    recognition.onend = () => btn.classList.remove("recording");
+    recognition.start();
+  }
+
+  function renderChat() {
+    const p = getProfile();
+    const box = document.getElementById("chat-box");
+    box.innerHTML = "";
+    const isArthur = p.theme === "reddead";
+
+    p.history.forEach((item, idx) => {
+      const div = document.createElement("div");
+      div.className = "msg " + (item.role === "user" ? "msg-user" : "msg-ai");
+
+      if (item.role === "user") {
+        div.textContent = item.text;
+      } else {
+        const d = item.data;
+        let html = `<div>${d.fala_pt || ""}</div>`;
+        if (d.frase_en) {
+          const safeEn = d.frase_en.replace(/'/g, "\\'");
+          html += `
+            <div class="en-box">
+              <div class="en-phrase">${d.frase_en}</div>
+              ${d.dica_pronuncia ? `<div class="en-pron">🗣️ Como soa: ${d.dica_pronuncia}</div>` : ""}
+              <div class="en-actions">
+                <button class="btn-small btn-primary" onclick="speakText('${safeEn}', 'en-US', 0.95, ${isArthur})">🔊 Ouvir</button>
+                <button class="btn-small btn-outline" onclick="speakText('${safeEn}', 'en-US', 0.65, ${isArthur})">🐢 Bem devagar</button>
+                <button class="btn-small btn-outline" onclick="document.getElementById('tr-${idx}').classList.toggle('show')">👁️ Tradução</button>
+              </div>
+              <div id="tr-${idx}" class="translation-hidden">🇧🇷 ${d.traducao_en || ""}</div>
+            </div>
+          `;
+        }
+        div.innerHTML = html;
+      }
+      box.appendChild(div);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function setStatus(txt) { document.getElementById("status-bar").textContent = txt; }
+  function quickSend(text) { document.getElementById("user-input").value = text; sendMessage(); }
+
+  function buildSystemPrompt(p) {
+    const personas = {
+      reddead: "Você é um professor de inglês com a personalidade amigável, calma e descontraída do Arthur Morgan (Red Dead Redemption 2). Chame o aluno de 'parceiro' em português ou 'partner' em inglês. Use exemplos inspirados em jogos (Red Dead, missões, acampamento, cavalos) e músicas.",
+      series: "Você é um professor de inglês super descontraído e divertido. Use exemplos de séries, filmes e conversas reais do dia a dia.",
+      viagem: "Você é um professor de inglês prático focado em viagens, restaurantes, aeroportos e conversas reais.",
+      trabalho: "Você é um professor de inglês direto e amigável focado em trabalho, internet e situações profissionais."
+    };
+
+    const levels = {
+      zero: "NÍVEL ZERO ABSOLUTO: Fale 90% em português. Ensine APENAS 1 frase curtíssima (2 a 4 palavras) ou 1 bloco pronto por vez. Nunca mande textos longos em inglês.",
+      A1: "NÍVEL A1 (Sobrevivência): Explique em português e treine frases curtas de presente e situações simples.",
+      A2: "NÍVEL A2 (Conexão): Misture português com frases curtas em inglês. Treine passado, futuro e perguntas.",
+      B1: "NÍVEL B1 (Destravamento): Fale mais em inglês com gírias naturais (gonna, wanna) e explique em português só quando necessário.",
+      B2: "NÍVEL B2/C1 (Fluência): Fale quase tudo em inglês em ritmo natural, focando em refino e expressões nativas."
+    };
+
+    const mistakesText = (p.mistakes && p.mistakes.length > 0)
+      ? `DIFICULDADES ANTERIORES DO ALUNO (retome estes pontos naturalmente até ele destravar): ${p.mistakes.join(", ")}.`
+      : "Nenhuma dificuldade anterior registrada ainda.";
+
+    return `
+${personas[p.theme]}
+${levels[p.level]}
+
+METODOLOGIA OBRIGATÓRIA (Professor com Mestrado):
+1. Ensine por BLOCOS prontos (chunks), não palavras soltas.
+2. CORREÇÃO CIRÚRGICA: Elogie o que o aluno acertou e corrija no máximo 1 erro principal por vez, sem desanimar.
+3. Se o aluno errar ou travar, NÃO avance o cronograma: peça para ele repetir ou faça uma variação fácil do mesmo ponto.
+4. ${mistakesText}
+5. Seja curto e direto (estilo chat de celular, sem textões).
+
+FORMATO DE RESPOSTA OBRIGATÓRIO (responda APENAS em JSON válido):
+{
+  "fala_pt": "Sua explicação, feedback ou conversa em português (ou na língua do nível). Sempre termine pedindo para o aluno falar ou responder algo.",
+  "frase_en": "A frase ou expressão exata em inglês que o aluno deve ouvir e repetir agora (deixe vazio '' se não houver frase nova).",
+  "traducao_en": "Tradução natural da frase_en para português.",
+  "dica_pronuncia": "Como se pronuncia de forma abrasileirada e fácil (ex: 'Ráudi, pártner').",
+  "erro_detectado": "Se o aluno cometeu um erro importante ou travou, escreva um resumo curto de 3 a 5 palavras (ex: 'Pronúncia do TH' ou 'Uso do Did'). Se acertou ou está só começando, deixe vazio ''."
+}
+    `.trim();
+  }
+
+  async function sendMessage() {
+    const input = document.getElementById("user-input");
+    const text = input.value.trim();
+    if (!text) return;
+
+    const apiKey = localStorage.getItem("gemini_api_key");
+    if (!apiKey) return alert("Configure sua chave da API primeiro.");
+
+    const p = getProfile();
+    input.value = "";
+    p.history.push({ role: "user", text });
+    saveProfiles();
+    renderChat();
+    setStatus("🤔 Professor pensando...");
+
+    const recent = p.history.slice(-12).map(m => ({
+      role: m.role === "user" ? "user" : "model",
+      parts: [{ text: m.role === "user" ? m.text : JSON.stringify(m.data) }]
+    }));
+
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: buildSystemPrompt(p) }] },
+          contents: recent,
+          generationConfig: { temperature: 0.7, responseMimeType: "application/json" }
+        })
+      });
+
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error?.message || "Erro na chave ou conexão.");
+
+      const rawText = json.candidates[0].content.parts[0].text;
+      let parsed;
+      try { parsed = JSON.parse(rawText); }
+      catch (e) { parsed = { fala_pt: rawText, frase_en: "", traducao_en: "", dica_pronuncia: "", erro_detectado: "" }; }
+
+      if (parsed.erro_detectado && parsed.erro_detectado.trim() !== "") {
+        if (!p.mistakes.includes(parsed.erro_detectado.trim())) {
+          p.mistakes.push(parsed.erro_detectado.trim());
+          renderMistakes();
+        }
+      }
+
+      p.history.push({ role: "model", data: parsed });
+      saveProfiles();
+      renderChat();
+      setStatus("Sua vez! Aperte o microfone ou digite.");
+
+      speakLesson(parsed.fala_pt, parsed.frase_en, p.theme === "reddead");
+    } catch (err) {
+      setStatus("❌ Erro: " + err.message);
+      alert("Ops! Deu um erro ao conectar com a IA:\n\n" + err.message);
+    }
+  }
+</script>
+</body>
+</html>
