@@ -1,0 +1,19 @@
+{
+  "name": "Professor de Inglês IA",
+  "short_name": "Inglês IA",
+  "description": "Seu professor particular de inglês com IA, músicas e jogos",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121418",
+  "theme_color": "#d97706",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
