@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#d97706" />
   <title>Professor de Inglês IA</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <style>
     :root {
       --bg: #121418;
@@ -194,6 +197,13 @@
   </div>
 
 <script>
+  // Registra o Service Worker para permitir instalar como App no celular
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
   const DEFAULT_PROFILES = [
     { id: "p1", name: "Meu Perfil", emoji: "🤠", theme: "reddead", level: "B1", voiceEn: "", voicePt: "", mistakes: [], history: [], currentPhrase: "", failCount: 0, lessonStep: 1 },
     { id: "p2", name: "Esposa", emoji: "🎸", theme: "guns", level: "A1", voiceEn: "", voicePt: "", mistakes: [], history: [], currentPhrase: "", failCount: 0, lessonStep: 1 }
@@ -202,7 +212,6 @@
   const MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
 
   let rawProfiles = JSON.parse(localStorage.getItem("eng_profiles_v1")) || DEFAULT_PROFILES;
-  // Garante compatibilidade com perfis já salvos anteriormente
   let profiles = rawProfiles.map((p, i) => ({
     ...DEFAULT_PROFILES[i] || DEFAULT_PROFILES[0],
     ...p,
@@ -459,7 +468,7 @@
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = lang;
     utter.rate = rate;
-    utter.pitch = 1.0; // Tom 100% natural, sem distorção
+    utter.pitch = 1.0;
     const voice = getBestVoice(lang.startsWith("en") ? "en" : "pt", lang.startsWith("en") ? p.voiceEn : p.voicePt);
     if (voice) utter.voice = voice;
     window.speechSynthesis.speak(utter);
@@ -501,7 +510,6 @@
     }
   }
 
-  // Microfone com motor acústico en-US para captar pronúncia real (ex: "this song") sem distorcer
   function startListening() {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) return alert("Abra este app no Google Chrome ou Microsoft Edge para usar o microfone!");
@@ -521,7 +529,6 @@
     recognition.onresult = (event) => {
       const results = event.results[0];
       const best = results[0].transcript;
-      // Se houver alternativa que bata com a frase alvo, prioriza ela
       const p = getProfile();
       let chosen = best;
       if (p && p.currentPhrase) {
@@ -690,9 +697,7 @@ FORMATO DE RESPOSTA OBRIGATÓRIO (APENAS JSON VÁLIDO):
       try { parsed = JSON.parse(rawText); }
       catch (e) { parsed = { fala_pt: rawText, frase_en: "", traducao_en: "", dica_pronuncia: "", acertou: null, pular_por_limite: false }; }
 
-      // Controle rigoroso dos 3 erros e progresso das 8 etapas
       if (parsed.acertou === true) {
-        // Se acertou uma frase que estava na fila de revisão, remove da fila
         if (p.currentPhrase) {
           p.mistakes = p.mistakes.filter(m => m.toLowerCase() !== p.currentPhrase.toLowerCase());
         }
